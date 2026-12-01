@@ -1,0 +1,374 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  FileCode2,
+  GitBranch,
+  Layers,
+  Network,
+  RefreshCw,
+  Workflow,
+} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  ArchitectureFlowDiagram,
+  deriveComponentRelationships,
+} from "../components/architecture/ArchitectureFlowDiagram";
+import { ComponentDetailPanel } from "../components/architecture/ComponentDetailPanel";
+import { Badge } from "../components/ui/Badge";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
+import { EmptyState, ErrorBanner, LoadingSkeleton } from "../components/ui/States";
+import {
+  fetchArchitectureAnalysis,
+  isNetworkOfflineError,
+} from "../services/repositoryApi";
+import { useRepoStore } from "../store/useRepoStore";
+import type {
+  ArchitectureAnalysisData,
+  ArchitectureComponentItem,
+} from "../types/repomind";
+
+export function ArchitecturePage() {
+  const repo = useRepoStore((s) => s.getActiveRepo());
+  const setSelectedFilePath = useRepoStore((s) => s.setSelectedFilePath);
+  const navigate = useNavigate();
+
+  const [report, setReport] = useState<ArchitectureAnalysisData | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedComponent, setSelectedComponent] =
+    useState<ArchitectureComponentItem | null>(null);
+
+  const loadArchitecture = useCallback(async () => {
+    if (!repo) return;
+    const [owner, repoName] = repo.metadata.full_name.split("/");
+    if (!owner || !repoName) return;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await fetchArchitectureAnalysis(owner, repoName);
+      setReport(data);
+      setSelectedComponent(data.major_components[0] ?? null);
+    } catch (err) {
+      if (isNetworkOfflineError(err) && repo.major_components.length > 0) {
+        const offlineFallback: ArchitectureAnalysisData = {
+          owner,
+          repository: repoName,
+          architecture_overview: repo.architecture_summary,
+          major_components: repo.major_components,
+          important_file_references: repo.important_files,
+          execution_flow:
+            "Start FastAPI and index this repository to generate the full LangGraph execution flow analysis.",
+          architectural_observations: [],
+          entry_points: [],
+          detected_layers: Array.from(
+            new Set(repo.major_components.map((c) => c.layer))
+          ),
+          dependencies_summary: [],
+          citations: [],
+        };
+        setReport(offlineFallback);
+        setSelectedComponent(offlineFallback.major_components[0] ?? null);
+      } else {
+        setReport(null);
+        setError(
+          isNetworkOfflineError(err)
+            ? "FastAPI backend is unreachable. Start the backend server to run LangGraph architecture analysis."
+            : err instanceof Error
+              ? err.message
+              : "Failed to load architecture analysis."
+        );
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [repo]);
+
+  useEffect(() => {
+    void loadArchitecture();
+  }, [loadArchitecture]);
+
+  const handleOpenFile = (filePath: string) => {
+    setSelectedFilePath(filePath);
+    navigate("/explorer");
+  };
+
+  if (!repo) {
+    return (
+      <EmptyState
+        title="No active repository"
+        description="Analyze and index a GitHub repository first to view its interactive architecture diagram."
+        action={
+          <Link
+            to="/"
+            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+          >
+            Analyze a Repository
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-semibold text-white">
+            Architecture Analysis
+          </h1>
+          <Badge variant="info">Running LangGraph Architecture Agent...</Badge>
+        </div>
+        <LoadingSkeleton rows={6} />
+      </div>
+    );
+  }
+
+  const relationships = report
+    ? deriveComponentRelationships(report.major_components)
+    : [];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl font-semibold text-white">
+              Architecture Analysis
+            </h1>
+            <Badge variant="default" className="font-mono">
+              {repo.metadata.full_name}
+            </Badge>
+            <Badge variant="info" className="gap-1 font-mono">
+              <GitBranch className="h-3 w-3" />
+              {repo.metadata.default_branch}
+            </Badge>
+          </div>
+          <p className="mt-0.5 text-xs text-zinc-400">
+            Interactive component architecture generated by the RepoMind LangGraph
+            architecture agent.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void loadArchitecture()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          <span>Re-analyze</span>
+        </button>
+      </div>
+
+      {error ? (
+        <div className="space-y-3">
+          <ErrorBanner message={error} onDismiss={() => setError(null)} />
+          <button
+            type="button"
+            onClick={() => void loadArchitecture()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Retry Analysis</span>
+          </button>
+        </div>
+      ) : null}
+
+      {!error &&
+      report &&
+      report.major_components.length === 0 &&
+      !report.architecture_overview ? (
+        <EmptyState
+          icon={<Network className="h-5 w-5" />}
+          title="No architecture components detected"
+          description="The architecture agent did not find sufficient indexed modules for this repository."
+        />
+      ) : null}
+
+      {report ? (
+        <>
+          {/* Overview */}
+          <Card className="bg-zinc-900/50">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-indigo-400" />
+                <CardTitle>Architecture Overview</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm leading-relaxed text-zinc-300">
+                {report.architecture_overview || "No overview provided."}
+              </p>
+              {report.detected_layers.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-zinc-500">
+                    Detected layers:
+                  </span>
+                  {report.detected_layers.map((layer) => (
+                    <Badge key={layer} variant="default">
+                      {layer}
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          {/* Interactive React Flow Diagram + Component Detail Inspector */}
+          {report.major_components.length > 0 ? (
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="space-y-2 lg:col-span-8">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-zinc-200">
+                    Component Dependency Diagram
+                  </h2>
+                  <span className="text-xs text-zinc-500">
+                    Click a node to inspect related files
+                  </span>
+                </div>
+                <ArchitectureFlowDiagram
+                  components={report.major_components}
+                  selectedComponentName={selectedComponent?.name ?? null}
+                  onSelectComponent={setSelectedComponent}
+                />
+              </div>
+
+              <div className="lg:col-span-4">
+                <ComponentDetailPanel
+                  component={selectedComponent}
+                  onOpenFile={handleOpenFile}
+                />
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              icon={<Network className="h-5 w-5" />}
+              title="No major components returned"
+              description="Index more source files to map component nodes and dependencies."
+            />
+          )}
+
+          {/* Major Components List & Relationships */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card className="bg-zinc-900/50">
+              <CardHeader>
+                <CardTitle>
+                  Major Components ({report.major_components.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {report.major_components.map((comp) => {
+                  const isSelected = selectedComponent?.name === comp.name;
+                  return (
+                    <button
+                      key={comp.name}
+                      type="button"
+                      onClick={() => setSelectedComponent(comp)}
+                      className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                        isSelected
+                          ? "border-indigo-500/50 bg-indigo-500/10"
+                          : "border-zinc-800 bg-zinc-950/60 hover:border-zinc-700"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-zinc-100">
+                          {comp.name}
+                        </span>
+                        <Badge variant="default">{comp.layer}</Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-400">
+                        {comp.responsibility}
+                      </p>
+                    </button>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
+            <div className="space-y-6">
+              {/* Execution Flow */}
+              <Card className="bg-zinc-900/50">
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <Workflow className="h-4 w-4 text-emerald-400" />
+                    <CardTitle>Execution Flow</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="whitespace-pre-wrap text-xs leading-relaxed text-zinc-300">
+                    {report.execution_flow || "No execution flow details returned."}
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Component Relationships */}
+              <Card className="bg-zinc-900/50">
+                <CardHeader>
+                  <CardTitle>
+                    Component Relationships ({relationships.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {relationships.length === 0 ? (
+                    <p className="text-xs text-zinc-500">
+                      No inter-component relationships derived from the reported
+                      components.
+                    </p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {relationships.map((rel) => (
+                        <li
+                          key={`${rel.source}-${rel.target}`}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs"
+                        >
+                          <span className="font-medium text-zinc-200">
+                            {rel.source} → {rel.target}
+                          </span>
+                          <span className="font-mono text-[11px] text-zinc-400">
+                            {rel.label}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Important File References */}
+              <Card className="bg-zinc-900/50">
+                <CardHeader>
+                  <CardTitle>
+                    Important File References (
+                    {report.important_file_references.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {report.important_file_references.length === 0 ? (
+                    <p className="text-xs text-zinc-500">
+                      No file references reported.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {report.important_file_references.map((fp) => (
+                        <button
+                          key={fp}
+                          type="button"
+                          onClick={() => handleOpenFile(fp)}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 font-mono text-[11px] text-indigo-300 transition-colors hover:border-indigo-500/40 hover:text-indigo-200"
+                        >
+                          <FileCode2 className="h-3 w-3" />
+                          <span>{fp}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}

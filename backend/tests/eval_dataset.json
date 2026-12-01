@@ -1,0 +1,374 @@
+{
+  "repositories": [
+    {
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "branch": "main",
+      "files": [
+        {
+          "path": "app/auth/jwt_handler.py",
+          "language": "Python",
+          "extension": ".py",
+          "content": "import jwt\nfrom datetime import datetime, timedelta\n\nALGORITHM = 'HS256'\n\ndef create_access_token(subject: str, secret_key: str, expires_minutes: int = 30) -> str:\n    \"\"\"Create a signed HS256 JWT access token.\"\"\"\n    expire = datetime.utcnow() + timedelta(minutes=expires_minutes)\n    return jwt.encode({'sub': subject, 'exp': expire}, secret_key, algorithm=ALGORITHM)\n\ndef verify_jwt_token(token: str, secret_key: str) -> dict:\n    \"\"\"Decode and verify a JWT access token.\"\"\"\n    return jwt.decode(token, secret_key, algorithms=[ALGORITHM])\n"
+        },
+        {
+          "path": "app/auth/password.py",
+          "language": "Python",
+          "extension": ".py",
+          "content": "import hashlib\nimport hmac\n\ndef hash_password(password: str, salt: str) -> str:\n    \"\"\"Hash a user password using PBKDF2-HMAC-SHA256.\"\"\"\n    return hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100000).hex()\n\ndef verify_password(password: str, salt: str, expected_hash: str) -> bool:\n    \"\"\"Verify a plaintext password against a stored PBKDF2 hash.\"\"\"\n    return hmac.compare_digest(hash_password(password, salt), expected_hash)\n"
+        },
+        {
+          "path": "app/middleware/rate_limiter.py",
+          "language": "Python",
+          "extension": ".py",
+          "content": "class SlidingWindowRateLimiter:\n    \"\"\"In-memory sliding-window rate limiter per client IP.\"\"\"\n    def __init__(self, max_requests: int = 60, window_seconds: int = 60) -> None:\n        self.max_requests = max_requests\n        self.window_seconds = window_seconds\n\n    def is_allowed(self, client_ip: str) -> bool:\n        \"\"\"Check whether a client IP is within the rate limit.\"\"\"\n        return True\n"
+        },
+        {
+          "path": "app/api/auth_routes.py",
+          "language": "Python",
+          "extension": ".py",
+          "content": "from fastapi import APIRouter\n\nrouter = APIRouter(prefix='/auth')\n\n@router.post('/login')\ndef login_user(username: str, password: str) -> dict:\n    \"\"\"Authenticate user credentials and return a bearer token.\"\"\"\n    return {'access_token': 'token', 'token_type': 'bearer'}\n\n@router.post('/refresh')\ndef refresh_token(refresh_tok: str) -> dict:\n    \"\"\"Issue a new access token from a valid refresh token.\"\"\"\n    return {'access_token': 'new_token'}\n"
+        },
+        {
+          "path": "app/db/session.py",
+          "language": "Python",
+          "extension": ".py",
+          "content": "class DatabaseSessionManager:\n    \"\"\"Manages PostgreSQL connection pooling and async sessions.\"\"\"\n    def __init__(self, dsn: str, pool_size: int = 10) -> None:\n        self.dsn = dsn\n        self.pool_size = pool_size\n\n    async def get_session(self):\n        \"\"\"Yield a database session.\"\"\"\n        return None\n"
+        },
+        {
+          "path": "app/cache/memory_cache.py",
+          "language": "Python",
+          "extension": ".py",
+          "content": "class TTLCacheStore:\n    \"\"\"Simple in-memory TTL cache for user profile lookups.\"\"\"\n    def __init__(self, ttl_seconds: int = 300) -> None:\n        self.ttl_seconds = ttl_seconds\n        self._store = {}\n\n    def get_cached_value(self, key: str):\n        return self._store.get(key)\n"
+        },
+        {
+          "path": "Dockerfile",
+          "language": "Dockerfile",
+          "extension": "",
+          "content": "FROM python:3.11-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCMD [\"uvicorn\", \"app.main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]\n"
+        }
+      ]
+    },
+    {
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "branch": "main",
+      "files": [
+        {
+          "path": "src/client/HttpTransport.ts",
+          "language": "TypeScript",
+          "extension": ".ts",
+          "content": "export class HttpTransport {\n  private baseUrl: string;\n  constructor(baseUrl: string) {\n    this.baseUrl = baseUrl;\n  }\n  async sendRequest(path: string): Promise<Response> {\n    return fetch(`${this.baseUrl}${path}`);\n  }\n}\n"
+        },
+        {
+          "path": "src/auth/ApiKeySigner.ts",
+          "language": "TypeScript",
+          "extension": ".ts",
+          "content": "export function signApiKeyHeader(apiKey: string, timestamp: number): string {\n  return `HMAC-SHA256 ${timestamp}:${apiKey}`;\n}\n"
+        },
+        {
+          "path": "src/retry/backoff.ts",
+          "language": "TypeScript",
+          "extension": ".ts",
+          "content": "export function computeExponentialBackoff(attempt: number, baseMs: number = 200): number {\n  return baseMs * Math.pow(2, attempt);\n}\n"
+        },
+        {
+          "path": "java/com/acme/sdk/MetricsReporter.java",
+          "language": "Java",
+          "extension": ".java",
+          "content": "package com.acme.sdk;\n\npublic class MetricsReporter {\n    public void recordLatency(String operation, long durationMs) {\n        System.out.println(operation + \": \" + durationMs);\n    }\n}\n"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How is a JWT access token created using create_access_token?",
+      "expected_files": ["app/auth/jwt_handler.py"],
+      "expected_symbols": ["create_access_token"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q02",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How does verify_jwt_token decode and verify tokens?",
+      "expected_files": ["app/auth/jwt_handler.py"],
+      "expected_symbols": ["verify_jwt_token"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q03",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "Which JWT signing algorithm is configured in jwt_handler?",
+      "expected_files": ["app/auth/jwt_handler.py"],
+      "expected_symbols": [],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q04",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How are user passwords hashed in hash_password?",
+      "expected_files": ["app/auth/password.py"],
+      "expected_symbols": ["hash_password"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q05",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How does verify_password compare password hashes safely?",
+      "expected_files": ["app/auth/password.py"],
+      "expected_symbols": ["verify_password"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q06",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How does SlidingWindowRateLimiter limit client requests?",
+      "expected_files": ["app/middleware/rate_limiter.py"],
+      "expected_symbols": ["SlidingWindowRateLimiter"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q07",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "What does is_allowed in SlidingWindowRateLimiter do?",
+      "expected_files": ["app/middleware/rate_limiter.py"],
+      "expected_symbols": ["SlidingWindowRateLimiter"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q08",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "What does the login_user endpoint return?",
+      "expected_files": ["app/api/auth_routes.py"],
+      "expected_symbols": ["login_user"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q09",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How does refresh_token issue a new access token?",
+      "expected_files": ["app/api/auth_routes.py"],
+      "expected_symbols": ["refresh_token"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q10",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How is PostgreSQL connection pooling managed in DatabaseSessionManager?",
+      "expected_files": ["app/db/session.py"],
+      "expected_symbols": ["DatabaseSessionManager"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q11",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How does TTLCacheStore cache user profile lookups?",
+      "expected_files": ["app/cache/memory_cache.py"],
+      "expected_symbols": ["TTLCacheStore"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q12",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "What Python base image and command are used in Dockerfile?",
+      "expected_files": ["Dockerfile"],
+      "expected_symbols": [],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q13",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "Which class manages database sessions and pool_size?",
+      "expected_files": ["app/db/session.py"],
+      "expected_symbols": ["DatabaseSessionManager"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q14",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "Explain how authentication works across login_user and verify_jwt_token.",
+      "expected_files": ["app/api/auth_routes.py", "app/auth/jwt_handler.py"],
+      "expected_symbols": ["login_user", "verify_jwt_token"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q15",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "How does HttpTransport send HTTP requests?",
+      "expected_files": ["src/client/HttpTransport.ts"],
+      "expected_symbols": ["HttpTransport"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q16",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "How does signApiKeyHeader format the authorization header?",
+      "expected_files": ["src/auth/ApiKeySigner.ts"],
+      "expected_symbols": ["signApiKeyHeader"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q17",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "How is retry delay calculated in computeExponentialBackoff?",
+      "expected_files": ["src/retry/backoff.ts"],
+      "expected_symbols": ["computeExponentialBackoff"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q18",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "How does MetricsReporter record operation latency in Java?",
+      "expected_files": ["java/com/acme/sdk/MetricsReporter.java"],
+      "expected_symbols": ["MetricsReporter"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q19",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How are Stripe webhook signatures verified for billing?",
+      "expected_files": [],
+      "expected_symbols": [],
+      "expect_insufficient_context": true
+    },
+    {
+      "id": "Q20",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How is Kubernetes Helm chart autoscaling configured?",
+      "expected_files": [],
+      "expected_symbols": [],
+      "expect_insufficient_context": true
+    },
+    {
+      "id": "Q21",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "How are GraphQL WebSocket subscriptions handled in the SDK?",
+      "expected_files": [],
+      "expected_symbols": [],
+      "expect_insufficient_context": true
+    },
+    {
+      "id": "Q22",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "How does Redis Sentinel failover work in this repository?",
+      "expected_files": [],
+      "expected_symbols": [],
+      "expect_insufficient_context": true
+    },
+    {
+      "id": "Q23",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "Which signing algorithm is used by jwt_handler.py?",
+      "expected_files": ["app/auth/jwt_handler.py"],
+      "expected_symbols": ["create_access_token", "verify_jwt_token"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q24",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How does verify_password compare hashes safely in constant time?",
+      "expected_files": ["app/auth/password.py"],
+      "expected_symbols": ["verify_password"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q25",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "What default window and request limit does SlidingWindowRateLimiter use?",
+      "expected_files": ["app/middleware/rate_limiter.py"],
+      "expected_symbols": ["SlidingWindowRateLimiter"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q26",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "What routes are registered on the auth router in auth_routes.py?",
+      "expected_files": ["app/api/auth_routes.py"],
+      "expected_symbols": ["login_user", "refresh_token"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q27",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How is the PostgreSQL connection pool size configured in DatabaseSessionManager?",
+      "expected_files": ["app/db/session.py"],
+      "expected_symbols": ["DatabaseSessionManager"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q28",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "How does TTLCacheStore retrieve cached values by key?",
+      "expected_files": ["app/cache/memory_cache.py"],
+      "expected_symbols": ["TTLCacheStore", "get_cached_value"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q29",
+      "owner": "acme",
+      "repository": "fastapi-auth",
+      "question": "What uvicorn command and port are exposed in the Dockerfile?",
+      "expected_files": ["Dockerfile"],
+      "expected_symbols": [],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q30",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "How does HttpTransport construct and send fetch requests?",
+      "expected_files": ["src/client/HttpTransport.ts"],
+      "expected_symbols": ["HttpTransport", "sendRequest"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q31",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "What header format does signApiKeyHeader produce?",
+      "expected_files": ["src/auth/ApiKeySigner.ts"],
+      "expected_symbols": ["signApiKeyHeader"],
+      "expect_insufficient_context": false
+    },
+    {
+      "id": "Q32",
+      "owner": "acme",
+      "repository": "cloud-sdk",
+      "question": "How does MetricsReporter log durationMs in Java?",
+      "expected_files": ["java/com/acme/sdk/MetricsReporter.java"],
+      "expected_symbols": ["MetricsReporter", "recordLatency"],
+      "expect_insufficient_context": false
+    }
+  ]
+}

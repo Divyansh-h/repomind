@@ -1,0 +1,51 @@
+databases:
+  - name: repomind-postgres
+    plan: starter
+    databaseName: repomind
+    user: repomind
+
+services:
+  - type: redis
+    name: repomind-redis
+    plan: starter
+    ipAllowList: []
+
+  - type: web
+    name: repomind-api
+    runtime: python
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    disk:
+      name: repomind-chroma-disk
+      mountPath: /var/data/chromadb
+      sizeGB: 10
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: CHROMA_PERSIST_DIRECTORY
+        value: /var/data/chromadb
+      - key: DATABASE_URL
+        fromDatabase:
+          name: repomind-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: repomind-redis
+          property: connectionString
+      - key: REDIS_ENABLED
+        value: "true"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
