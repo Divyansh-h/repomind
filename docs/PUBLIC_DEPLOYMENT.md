@@ -12,7 +12,36 @@
 
 ---
 
-## 2. Backend Deployment (Render / Railway)
+## 2. Backend Deployment — Google Cloud Run (Recommended for Auto-Scaling & Scale-to-Zero)
+
+[Dockerfile](file:///Users/divyansh/code/Projects/repomind/backend/Dockerfile) binds dynamically to `${PORT:-8000}` so the same container image runs on Docker Compose (`8000`) and Google Cloud Run (`8080`).
+
+1. **Prerequisites**: Install and authenticate the Google Cloud CLI (`gcloud auth login && gcloud config set project <PROJECT_ID>`), and store secrets in Secret Manager (`GEMINI_API_KEY`, `GITHUB_TOKEN`, `DATABASE_URL`, `REDIS_URL`).
+2. **Deploy from source with auto-scaling and scale-to-zero**:
+   ```bash
+   gcloud run deploy repomind-api \
+     --source ./backend \
+     --region us-central1 \
+     --allow-unauthenticated \
+     --port 8080 \
+     --min-instances 0 \
+     --max-instances 10 \
+     --concurrency 40 \
+     --cpu 1 \
+     --memory 1Gi \
+     --timeout 300 \
+     --cpu-boost \
+     --set-env-vars "APP_ENV=production,DEBUG=false,REDIS_ENABLED=true,CORS_ORIGINS=[\"https://your-app.vercel.app\"]" \
+     --set-secrets "GEMINI_API_KEY=GEMINI_API_KEY:latest,GITHUB_TOKEN=GITHUB_TOKEN:latest,DATABASE_URL=DATABASE_URL:latest,REDIS_URL=REDIS_URL:latest"
+   ```
+3. **Cloud Run Notes**:
+   - **Scale-to-zero (`--min-instances 0`)**: Instances scale down to 0 when idle and cold-start on the next request (`--cpu-boost` speeds up startup).
+   - **Ephemeral filesystem**: Cloud Run wipes local container disk on scale-to-zero. Mount a Cloud Storage FUSE volume at `/app/data/chromadb` or point `VectorStoreService` to a hosted vector DB (`CHROMA_HOST`/`CHROMA_PORT` or `pgvector`).
+   - **Background ingestion**: If running `BackgroundIngestionManager` in-process, add `--no-cpu-throttling` or move ingestion to Cloud Tasks / Celery + Redis so work is not throttled after the HTTP `202` response returns.
+
+---
+
+## 3. Backend Deployment (Alternative: Render / Railway)
 
 1. Connect the repository and use [render.yaml](file:///Users/divyansh/code/Projects/repomind/render.yaml) (or configure an equivalent service on Railway).
 2. Set required environment variables in the provider's secret manager:
