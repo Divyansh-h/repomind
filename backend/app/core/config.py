@@ -70,15 +70,15 @@ class Settings(BaseSettings):
     # Google Gemini API
     GEMINI_API_BASE_URL: str = "https://generativelanguage.googleapis.com"
     GEMINI_API_KEY: SecretStr | None = None
-    GEMINI_MODEL: str = "gemini-flash-latest"
+    GEMINI_MODEL: str = "gemini-flash-lite-latest"
     GEMINI_EMBEDDING_MODEL: str = "models/gemini-embedding-001"
     GEMINI_TEMPERATURE: float = Field(default=0.2, ge=0.0, le=2.0)
     GEMINI_MAX_OUTPUT_TOKENS: int = Field(default=2048, ge=1)
 
     # Embeddings
     EMBEDDING_BATCH_SIZE: int = Field(default=50, ge=1, le=500)
-    EMBEDDING_MAX_RETRIES: int = Field(default=3, ge=0, le=10)
-    EMBEDDING_RETRY_BACKOFF_FACTOR: float = Field(default=0.5, ge=0)
+    EMBEDDING_MAX_RETRIES: int = Field(default=5, ge=0, le=10)
+    EMBEDDING_RETRY_BACKOFF_FACTOR: float = Field(default=1.0, ge=0)
     EMBEDDING_EXPECTED_DIMENSION: int | None = Field(default=None, ge=1)
 
     # Retrieval

@@ -244,6 +244,8 @@ class EmbeddingService:
 
                 if (is_rate_limit or is_transient) and attempt < self._max_retries:
                     delay = self._backoff_factor * (2**attempt)
+                    if is_rate_limit and self._backoff_factor >= 0.5:
+                        delay = min(30.0, max(delay, 4.0 * (2**attempt)))
                     logger.warning(
                         "Embedding API call failed; retrying",
                         extra={
