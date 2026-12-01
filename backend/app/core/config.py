@@ -70,8 +70,8 @@ class Settings(BaseSettings):
     # Google Gemini API
     GEMINI_API_BASE_URL: str = "https://generativelanguage.googleapis.com"
     GEMINI_API_KEY: SecretStr | None = None
-    GEMINI_MODEL: str = "gemini-2.5-flash"
-    GEMINI_EMBEDDING_MODEL: str = "models/text-embedding-004"
+    GEMINI_MODEL: str = "gemini-flash-latest"
+    GEMINI_EMBEDDING_MODEL: str = "models/gemini-embedding-001"
     GEMINI_TEMPERATURE: float = Field(default=0.2, ge=0.0, le=2.0)
     GEMINI_MAX_OUTPUT_TOKENS: int = Field(default=2048, ge=1)
 
